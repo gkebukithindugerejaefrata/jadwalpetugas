@@ -78,6 +78,13 @@ select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 </head>
 <body>
 
+<div id="login" style="position:fixed;inset:0;z-index:9999;background:#12141f;color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:24px;text-align:center">
+  <h2>🔒 Jadwal Pelayanan</h2>
+  <input type="password" id="pinInput" inputmode="numeric" placeholder="PIN" autocomplete="off" style="font-size:20px;padding:10px;width:200px;text-align:center;border-radius:10px;border:1px solid #555" onkeydown="if(event.key==='Enter')login()">
+  <button class="btn btn-primary" onclick="login()">Masuk</button>
+  <small id="loginInfo"></small>
+</div>
+
 <div class="header">
   <h1>⛪ Jadwal Pelayanan Gereja</h1>
   <p>Minggu + Ibadah Khusus Multi-Waktu • Format WA: Hari, Tanggal Bulan Tahun</p>
@@ -98,6 +105,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 
 <div class="save-bar">
   <button class="btn btn-primary" onclick="saveData()">💾 Simpan Jadwal</button>
+  <button class="btn btn-secondary" onclick="logout()">🔒 Kunci</button>
   <button class="btn btn-secondary" onclick="sync(true)">🔄 Sinkron</button>
   <button class="btn btn-secondary" onclick="exportJSON()">⬇️ JSON</button>
   <button class="btn btn-secondary" onclick="jsonFile.click()">⬆️ JSON</button>
@@ -152,7 +160,7 @@ function emptyPetugas(){
 
 // ===== SINKRON GOOGLE SHEET =====
 const SYNC_URL="https://script.google.com/macros/s/AKfycbz9O-8tDxfdouFhUpCvVPc43Xhcquj1-Fq4ehYQwv8Awe1bySefp2VSjrPtg5Z3xd3E6A/exec"; // URL Web App Apps Script (berakhiran /exec)
-const SYNC_KEY="11223344";
+let pin=sessionStorage.getItem("pin")||"";
 let snap="", queue=Promise.resolve();
 
 const isData=k=>/^(jadwal|extra)_/.test(k);
@@ -169,13 +177,14 @@ function localData(keys){
 }
 
 async function call(set){
-  const res=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify({key:SYNC_KEY,set})});
+  const res=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify({key:pin,set})});
   const j=await res.json();
   if(j.error) throw new Error(j.error);
   return j.data;
 }
 
 function sync(manual){
+  if(!pin) return;
   if(!SYNC_URL){
     if(manual) alert("SYNC_URL belum diisi di file HTML.");
     return;
@@ -813,7 +822,35 @@ function copyStats(){
 init();
 monthPicker.addEventListener("change",()=>sync());
 window.addEventListener("focus",()=>sync());
-sync();
+
+// ===== LOGIN PIN =====
+const others=()=>[...document.body.children].filter(e=>e.id!=="login" && e.tagName!=="SCRIPT");
+others().forEach(e=>e.inert=true);
+function unlock(){
+  document.getElementById("login").style.display="none";
+  others().forEach(e=>e.inert=false);
+  sync();
+}
+async function login(){
+  if(!SYNC_URL) return loginInfo.textContent="SYNC_URL belum diisi di file HTML.";
+  pin=pinInput.value.trim();
+  if(!pin) return;
+  loginInfo.textContent="Memeriksa…";
+  try{
+    await call({});
+    sessionStorage.setItem("pin",pin);
+    pinInput.value=loginInfo.textContent="";
+    unlock();
+  }catch(e){
+    pin="";
+    loginInfo.textContent=e.message==="Failed to fetch"?"Tidak bisa terhubung. Periksa internet.":e.message;
+  }
+}
+function logout(){
+  sessionStorage.removeItem("pin");
+  location.reload();
+}
+if(pin) unlock(); else pinInput.focus();
 </script>
 </body>
 </html>
