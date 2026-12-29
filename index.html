@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Jadwal Pelayanan Gereja - Multi Waktu</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -99,8 +98,11 @@ select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 
 <div class="save-bar">
   <button class="btn btn-primary" onclick="saveData()">💾 Simpan Jadwal</button>
-  <button class="btn btn-secondary" onclick="driveSave()">☁️ Simpan ke Drive</button>
-  <button class="btn btn-secondary" onclick="driveLoad()">⬇️ Muat dari Drive</button>
+  <button class="btn btn-secondary" onclick="sync(true)">🔄 Sinkron</button>
+  <button class="btn btn-secondary" onclick="exportJSON()">⬇️ JSON</button>
+  <button class="btn btn-secondary" onclick="jsonFile.click()">⬆️ JSON</button>
+  <input type="file" id="jsonFile" accept=".json" hidden onchange="importJSON(this)">
+  <small id="syncInfo" style="align-self:center"></small>
 </div>
 
 <div class="stats minimized" id="statsBox">
@@ -146,6 +148,78 @@ const groups={
 
 function emptyPetugas(){
   return {pemandu1:"",pemandu2:"",pemandu3:"",wl:"",band:"",musik:"",lcd:""};
+}
+
+// ===== SINKRON GOOGLE SHEET =====
+const SYNC_URL=""; // URL Web App Apps Script (berakhiran /exec)
+const SYNC_KEY="ganti-dengan-kata-sandi";
+let snap="", queue=Promise.resolve();
+
+const isData=k=>/^(jadwal|extra)_/.test(k);
+const getDirty=()=>JSON.parse(localStorage.getItem("sync_dirty")||"[]");
+const setDirty=a=>localStorage.setItem("sync_dirty",JSON.stringify(a));
+function put(k,v){
+  if(localStorage.getItem(k)===v) return;
+  localStorage.setItem(k,v);
+  setDirty([...new Set([...getDirty(),k])]);
+}
+function localData(keys){
+  keys=keys||Object.keys(localStorage).filter(isData);
+  return Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+}
+
+async function call(set){
+  const res=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify({key:SYNC_KEY,set})});
+  const j=await res.json();
+  if(j.error) throw new Error(j.error);
+  return j.data;
+}
+
+function sync(manual){
+  if(!SYNC_URL){
+    if(manual) alert("SYNC_URL belum diisi di file HTML.");
+    return;
+  }
+  queue=queue.then(async()=>{
+    syncInfo.textContent="Menyinkron…";
+    const sent=localData(getDirty());
+    let data=await call(sent);
+    // buang tanda "belum terkirim" hanya jika tidak berubah lagi
+    setDirty(getDirty().filter(k=>localStorage.getItem(k)!==sent[k]));
+    // data lama di perangkat yang belum ada di Sheet
+    const missing=Object.keys(localData()).filter(k=>!(k in data));
+    if(missing.length) data=await call(localData(missing));
+    const unsaved=JSON.stringify(state)!==snap;
+    const dirty=getDirty();
+    let changed=false;
+    Object.entries(data).forEach(([k,v])=>{
+      if(!isData(k)||dirty.includes(k)||localStorage.getItem(k)===v) return;
+      localStorage.setItem(k,v);
+      if(k.endsWith("_"+monthPicker.value)) changed=true;
+    });
+    if(changed && !unsaved) init();
+    syncInfo.textContent="✓ Sinkron";
+  }).catch(e=>{
+    syncInfo.textContent="⚠ Belum sinkron";
+    if(manual) alert("Gagal sinkron: "+e.message);
+  });
+}
+
+function exportJSON(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(localData())],{type:"application/json"}));
+  a.download="jadwal-petugas.json";
+  a.click();
+}
+async function importJSON(input){
+  try{
+    const data=JSON.parse(await input.files[0].text());
+    if(!confirm("Timpa data bulan yang sama dengan isi file ini?")) return;
+    Object.entries(data).filter(([k])=>isData(k)).forEach(([k,v])=>put(k,v));
+    init();
+    sync();
+  }catch(e){ alert("File JSON tidak valid"); }
+  finally{ input.value=""; }
 }
 
 // ===== STATE =====
@@ -226,7 +300,8 @@ function loadExtra(){
   }
 }
 function saveExtra(){
-  localStorage.setItem("extra_"+monthPicker.value, JSON.stringify(extraServices));
+  put("extra_"+monthPicker.value, JSON.stringify(extraServices));
+  sync();
 }
 
 // ===== CUSTOM HELPERS =====
@@ -594,6 +669,7 @@ function init(){
   }
   loadExtra();
   render();
+  snap=JSON.stringify(state);
 }
 
 // ===== STATS =====
@@ -725,7 +801,8 @@ function exportPDF(){
   html2pdf().from(el).save("jadwal-"+monthPicker.value+".pdf");
 }
 function saveData(){
-  localStorage.setItem("jadwal_"+monthPicker.value,JSON.stringify(state));
+  put("jadwal_"+monthPicker.value,JSON.stringify(state));
+  snap=JSON.stringify(state);
   saveExtra();
   alert("Sudah tersimpan");
 }
@@ -734,90 +811,9 @@ function copyStats(){
   navigator.clipboard.writeText(statsContent).then(()=>alert("Statistik berhasil disalin!"));
 }
 init();
-
-// ===== GOOGLE DRIVE =====
-// Isi dengan OAuth Client ID dari Google Cloud Console
-const GDRIVE_CLIENT_ID="";
-const GDRIVE_FILE="jadwal-petugas-gereja.json";
-let gToken="", gExpire=0;
-
-function withToken(job){
-  const run=()=>job().catch(e=>alert("Gagal: "+e.message));
-  if(!GDRIVE_CLIENT_ID) return alert("Client ID Google belum diisi di file HTML (GDRIVE_CLIENT_ID).");
-  if(!window.google?.accounts) return alert("Layanan Google belum termuat. Periksa internet lalu muat ulang.");
-  if(gToken && Date.now()<gExpire) return run();
-  google.accounts.oauth2.initTokenClient({
-    client_id:GDRIVE_CLIENT_ID,
-    scope:"https://www.googleapis.com/auth/drive.file",
-    callback:r=>{
-      if(r.error) return alert("Login gagal: "+r.error);
-      gToken=r.access_token;
-      gExpire=Date.now()+(r.expires_in-60)*1000;
-      run();
-    },
-    error_callback:e=>alert("Login dibatalkan atau popup diblokir ("+e.type+")")
-  }).requestAccessToken();
-}
-
-async function gapi(url,opt={}){
-  const res=await fetch("https://www.googleapis.com/"+url,{...opt,headers:{...opt.headers,Authorization:"Bearer "+gToken}});
-  if(!res.ok){
-    if(res.status===401) gToken="";
-    throw new Error("Google Drive "+res.status);
-  }
-  return res.json();
-}
-
-async function driveRead(){
-  const q=encodeURIComponent(`name='${GDRIVE_FILE}' and trashed=false`);
-  const {files}=await gapi(`drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id)`);
-  if(!files.length) return {id:null,data:{}};
-  return {id:files[0].id, data:await gapi(`drive/v3/files/${files[0].id}?alt=media`)};
-}
-
-function localData(){
-  const out={};
-  Object.keys(localStorage)
-    .filter(k=>/^(jadwal|extra)_/.test(k))
-    .forEach(k=>out[k]=localStorage.getItem(k));
-  return out;
-}
-
-// Simpan bulan yang sedang dibuka, tanpa menimpa data Drive dengan bulan kosong
-function keepCurrent(){
-  const m=monthPicker.value;
-  const filled=Object.values(state).some(x=>Object.values(x).some(Boolean));
-  if(filled || localStorage.getItem("jadwal_"+m)) localStorage.setItem("jadwal_"+m,JSON.stringify(state));
-  if(extraServices.length || localStorage.getItem("extra_"+m)) saveExtra();
-}
-
-function driveSave(){
-  withToken(async()=>{
-    keepCurrent();
-    const old=await driveRead();
-    const body=JSON.stringify({...old.data,...localData()});
-    let id=old.id;
-    if(!id){
-      id=(await gapi("drive/v3/files",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({name:GDRIVE_FILE,mimeType:"application/json"})})).id;
-    }
-    await gapi(`upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body});
-    alert("Tersimpan di Google Drive");
-  });
-}
-
-function driveLoad(){
-  withToken(async()=>{
-    const {id,data}=await driveRead();
-    if(!id) return alert("Belum ada data di Google Drive.");
-    if(!confirm("Data di perangkat ini untuk bulan yang sama akan ditimpa data dari Drive. Lanjutkan?")) return;
-    Object.entries(data)
-      .filter(([k])=>/^(jadwal|extra)_/.test(k))
-      .forEach(([k,v])=>localStorage.setItem(k,v));
-    init();
-    alert("Data dimuat dari Google Drive");
-  });
-}
+monthPicker.addEventListener("change",()=>sync());
+window.addEventListener("focus",()=>sync());
+sync();
 </script>
 </body>
 </html>
