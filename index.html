@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jadwal Pelayanan Gereja - Multi Waktu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e1016; --bg2:#181b27; --card:#1c2031; --card2:#232738;
+  --border:#2a2f45; --border2:#343a56; --text:#eef1ff;
+  --muted:#8f96b5; --muted2:#b8bed8; --accent:#5b7cff;
+  --green:#22c55e; --green2:#16a34a; --red:#ef4444;
+  --yellow:#f59e0b; --yellow-bg:rgba(245,158,11,0.12);
+  --purple:#8b5cf6;
+}
+*{box-sizing:border-box}
+body{font-family:'Inter',system-ui,sans-serif;font-size:14px;margin:0;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+.header{background:rgba(24,27,39,0.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:18px 20px;text-align:center;position:sticky;top:0;z-index:50}
+.header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-0.3px}
+.header p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.controls{max-width:1320px;margin:18px auto 0;padding:0 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.controls-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1}
+.controls-right{display:flex;gap:10px;flex-wrap:wrap}
+.input-month{background:var(--card);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:10px;font-weight:500;min-width:180px}
+.btn{padding:10px 16px;border:none;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:var(--green2)}
+.btn-secondary{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:#2c3148;border-color:var(--border2)}
+.btn-ghost{background:transparent;color:var(--muted);border:1px dashed var(--border)}
+.btn-ghost:hover{color:var(--text);border-style:solid}
+.btn-danger{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.25)}
+.btn-danger:hover{background:rgba(239,68,68,0.2)}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.btn-xs{padding:4px 8px;font-size:11px;border-radius:6px}
+.app{max-width:1320px;margin:18px auto;padding:0 18px 100px;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.25);display:flex;flex-direction:column}
+.card-header{padding:14px 16px;background:var(--card2);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card-header .date{font-weight:700;font-size:14px}
+.card-header .badge{font-size:11px;padding:4px 8px;border-radius:999px;background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(245,158,11,0.2);font-weight:600}
+.card-header.extra{background:linear-gradient(90deg,#232738,#2a2540);border-bottom-color:#3a3555}
+.extra-actions{display:flex;gap:6px;flex-wrap:wrap}
+.card-body{padding:8px 0 12px}
+.section{padding:12px 16px 4px}
+.section + .section{border-top:1px solid var(--border);margin-top:4px}
+.section-title{font-size:12px;font-weight:700;color:var(--text);letter-spacing:0.3px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.section-title .time{background:var(--bg);border:1px solid var(--border);padding:3px 10px;border-radius:6px;font-size:12px}
+.jam-actions{display:flex;gap:4px}
+.field{margin-bottom:10px}
+.task{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px}
+select,input[type="text"],input[type="date"]{width:100%;padding:9px 12px;border-radius:9px;background:#11131c;color:var(--text);border:1px solid var(--border);font-size:13px;font-family:inherit;transition:all .15s}
+select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,124,255,0.15)}
+.custom-wrap{position:relative}
+.custom-input{display:none;margin-top:8px;border-style:dashed!important;border-color:var(--yellow)!important;background:var(--yellow-bg)!important}
+.custom-input.show{display:block}
+.custom-hint{font-size:11px;color:var(--yellow);margin-top:4px;display:none}
+.custom-hint.show{display:block}
+.save-bar{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:10px;background:rgba(28,32,49,0.9);backdrop-filter:blur(12px);border:1px solid var(--border);padding:8px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.4)}
+.stats{position:fixed;bottom:20px;right:20px;background:var(--card);border:1px solid var(--border);padding:12px;border-radius:12px;font-size:11px;max-height:70vh;overflow:auto;width:280px;z-index:999;box-shadow:0 12px 32px rgba(0,0,0,0.5)}
+.stats-header{display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding-bottom:6px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.stats.minimized{width:auto;max-height:none;overflow:hidden;padding:8px 12px;cursor:pointer}
+.stats.minimized #stats{display:none}
+.stats.minimized .stats-header{border:none;margin:0;padding:0}
+#stats{user-select:text;line-height:1.6}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal.hidden{display:none}
+.modal-content{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,0.6);max-height:90vh;overflow:auto}
+.modal-content h3{margin:0 0 14px;font-size:16px}
+.modal-content label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 6px}
+.modal-actions{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
+.jam-input-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.jam-input-row input{flex:1}
+@media (max-width:600px){.save-bar{width:92vw;flex-wrap:wrap;justify-content:center}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⛪ Jadwal Pelayanan Gereja</h1>
+  <p>Minggu + Ibadah Khusus Multi-Waktu • Format WA: Hari, Tanggal Bulan Tahun</p>
+</div>
+
+<div class="controls">
+  <div class="controls-left">
+    <input type="month" id="monthPicker" class="input-month" onchange="init()">
+    <button class="btn btn-secondary" onclick="copyText()">📋 Copy WA</button>
+    <button class="btn btn-secondary" onclick="exportPDF()">📄 Export PDF</button>
+  </div>
+  <div class="controls-right">
+    <button class="btn btn-ghost" onclick="openExtraModal()">+ Tambah Ibadah Khusus</button>
+  </div>
+</div>
+
+<div class="app" id="app"></div>
+
+<div class="save-bar">
+  <button class="btn btn-primary" onclick="saveData()">💾 Simpan Jadwal</button>
+  <button class="btn btn-secondary" onclick="driveSave()">☁️ Simpan ke Drive</button>
+  <button class="btn btn-secondary" onclick="driveLoad()">⬇️ Muat dari Drive</button>
+</div>
+
+<div class="stats minimized" id="statsBox">
+  <div class="stats-header" onclick="toggleStats()">
+    <b id="statsTitle">📊 Statistik</b>
+    <span style="font-size:11px;color:var(--muted)">klik untuk buka</span>
+  </div>
+  <div id="stats"></div>
+</div>
+
+<!-- Modal Ibadah Khusus -->
+<div id="extraModal" class="modal hidden">
+  <div class="modal-content">
+    <h3 id="modalTitle">Tambah Ibadah Khusus</h3>
+    <label>Tanggal Ibadah</label>
+    <input type="date" id="extraTanggal">
+    <label>Nama Ibadah</label>
+    <input type="text" id="extraNama" placeholder="Contoh: Ibadah Natal, Jumat Agung, Perayaan Paskah">
+
+    <label>Jam Ibadah (bisa multi waktu)</label>
+    <div id="extraJamContainer">
+      <!-- jam inputs injected here -->
+    </div>
+    <button class="btn btn-secondary btn-xs" style="margin-top:8px" onclick="addJamInput()">+ Tambah Jam</button>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px">Contoh: 06.00, 08.30, 17.00, 19.00 WIB. Satu baris satu jam.</div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeExtraModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveExtraModal()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+const groups={
+  pemandu:["MURAYYATI","KATRIN P","YEANNE RARUNG","FIRYAN R LAMPE","NAOMI MEGACITA","MIA ALVINA","HERIYANI INGGA","HENOCH R. K.","RHINO ALBERTO","YESIKA T. R.","MARTHA A. MAGANG","JHORGIA MELKY","JOANISA V. C."],
+  musik:["IMANUEL A. PRATAMA","MARCELL MAKARIOS","ANITA L. PANJAITAN","HENDRI"],
+  lcd:["RETNO D. SARI","CHRISTINE M. TONGGAL","ANDRI SETYA"],
+  wl:["APRILIANA","HENDRI","SHINTA DAMAYANTI","NIKA YUSTINA"],
+  band:["HOPE","FAITH","PRAY"]
+};
+
+function emptyPetugas(){
+  return {pemandu1:"",pemandu2:"",pemandu3:"",wl:"",band:"",musik:"",lcd:""};
+}
+
+// ===== STATE =====
+let state={};
+let extraServices=[];
+let editingExtraIndex=null;
+
+// ===== HELPERS TANGGAL - FIX TIMEZONE =====
+function getSundays(y,m){
+  let d=new Date(y,m,1),r=[];
+  while(d.getMonth()===m){
+    if(d.getDay()===0) r.push(new Date(d));
+    d.setDate(d.getDate()+1);
+  }
+  return r;
+}
+function parseTanggalLocal(str){
+  // Parse YYYY-MM-DD sebagai tanggal lokal (tanpa shift UTC)
+  // Penting untuk menghindari bug Kamis vs Jumat di 2027-01-01
+  try{
+    if(str instanceof Date) return str;
+    if(typeof str !== 'string') return null;
+    let parts = str.split('-');
+    if(parts.length===3){
+      let y = parseInt(parts[0],10);
+      let mo = parseInt(parts[1],10);
+      let da = parseInt(parts[2],10);
+      if(!isNaN(y) && !isNaN(mo) && !isNaN(da)){
+        return new Date(y, mo-1, da); // jam 00:00 lokal
+      }
+    }
+    // fallback: coba parse manual jika ada waktu
+    return new Date(str);
+  }catch{ return null; }
+}
+function formatTanggalIndo(tglStr){
+  try{
+    let d;
+    if(tglStr instanceof Date){
+      d = tglStr;
+    }else{
+      d = parseTanggalLocal(tglStr);
+      if(!d) d = new Date(tglStr);
+    }
+    if(!d || isNaN(d.getTime())) return tglStr;
+    // Pakai local timezone, bukan UTC
+    return d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  }catch{ return tglStr; }
+}
+
+// ===== LOAD EXTRA dengan migrasi =====
+function loadExtra(){
+  let sel=monthPicker.value;
+  let saved=localStorage.getItem("extra_"+sel);
+  if(saved){
+    let parsed=JSON.parse(saved);
+    extraServices=parsed.map((x,idx)=>{
+      // sudah format baru jamList
+      if(x.jamList && Array.isArray(x.jamList)){
+        // pastikan setiap jam punya petugas dan id
+        x.jamList = x.jamList.map((j,jIdx)=>{
+          if(typeof j === 'string') return {id:Date.now()+idx*10+jIdx, jam:j, petugas:emptyPetugas()};
+          return {id:j.id||Date.now()+idx*10+jIdx, jam:j.jam||j.waktu||"08.00", petugas:j.petugas||emptyPetugas()};
+        });
+        return {id:x.id||Date.now()+idx, tanggal:x.tanggal, nama:x.nama||x.namaIbadah||"Ibadah Khusus", jamList:x.jamList};
+      }
+      // format lama: {tanggal, jam, nama, petugas?}
+      let jamVal = x.jam || "08.00";
+      let petugas = x.petugas || emptyPetugas();
+      // jika jam berisi koma, pecah jadi multi
+      let jamParts = jamVal.split(',').map(s=>s.trim()).filter(Boolean);
+      if(jamParts.length===0) jamParts=["08.00"];
+      let jamList = jamParts.map((j,jIdx)=>({id:Date.now()+idx*10+jIdx, jam:j, petugas: jIdx===0 ? petugas : emptyPetugas()}));
+      return {id:x.id||Date.now()+idx, tanggal:x.tanggal, nama:x.nama||"Ibadah Khusus", jamList};
+    });
+  }else{
+    extraServices=[];
+  }
+}
+function saveExtra(){
+  localStorage.setItem("extra_"+monthPicker.value, JSON.stringify(extraServices));
+}
+
+// ===== CUSTOM HELPERS =====
+function isCustomValue(type,val){
+  if(!val || val==="__custom__") return false;
+  return !groups[type].includes(val);
+}
+
+// ===== FILTER =====
+function getUsed(i){
+  let s=new Set();
+  Object.values(state[i]||{}).forEach(v=>{
+    if(v && v!=='HENDRI' && v!=='__custom__') s.add(v);
+  });
+  return s;
+}
+function getExtraJamUsed(extraIdx, jamIdx){
+  let s=new Set();
+  let p=extraServices[extraIdx]?.jamList?.[jamIdx]?.petugas||{};
+  Object.values(p).forEach(v=>{
+    if(v && v!=='HENDRI' && v!=='__custom__') s.add(v);
+  });
+  return s;
+}
+
+// ===== SET VALUE MINGGU =====
+function setVal(i,key,val){
+  if(!state[i]) state[i]={};
+  state[i][key]=val;
+  render();
+}
+function setValCustom(i,key,val){
+  if(!state[i]) state[i]={};
+  state[i][key]=val;
+  updateStats();
+}
+function handleCustomSelect(el,i,key,type){
+  let v=el.value;
+  if(v==="__custom__"){
+    if(!state[i]) state[i]={};
+    state[i][key]="__custom__";
+    render();
+  }else{
+    setVal(i,key,v);
+  }
+}
+
+// ===== SET VALUE EXTRA JAM =====
+function setExtraJamVal(extraIdx, jamIdx, key, val){
+  extraServices[extraIdx].jamList[jamIdx].petugas[key]=val;
+  saveExtra();
+  render();
+}
+function setExtraJamCustom(extraIdx, jamIdx, key, val){
+  extraServices[extraIdx].jamList[jamIdx].petugas[key]=val;
+  saveExtra();
+  updateStats();
+}
+function handleExtraJamCustomSelect(el, extraIdx, jamIdx, key, type){
+  let v=el.value;
+  if(v==="__custom__"){
+    extraServices[extraIdx].jamList[jamIdx].petugas[key]="__custom__";
+    saveExtra();
+    render();
+  }else{
+    setExtraJamVal(extraIdx, jamIdx, key, v);
+  }
+}
+
+// ===== SELECT BUILDERS =====
+function sel(type,key,i){
+  let used=getUsed(i);
+  let val=(state[i]&&state[i][key])||"";
+  let html=`<select onchange="setVal(${i},'${key}',this.value)">`;
+  html+=`<option value="">-- pilih --</option>`;
+  groups[type].forEach(p=>{
+    if(!used.has(p)||p==='HENDRI'||p===val){
+      html+=`<option ${p===val?'selected':''} value="${p}">${p}</option>`;
+    }
+  });
+  html+=`</select>`;
+  return html;
+}
+function selCustom(type,key,i){
+  let used=getUsed(i);
+  let val=(state[i]&&state[i][key])||"";
+  let customActive=isCustomValue(type,val) || val==="__custom__";
+  let selectVal=isCustomValue(type,val) ? "__custom__" : val;
+  let html=`<div class="custom-wrap">`;
+  html+=`<select onchange="handleCustomSelect(this,${i},'${key}','${type}')">`;
+  html+=`<option value="">-- pilih --</option>`;
+  groups[type].forEach(p=>{
+    if(!used.has(p)||p==='HENDRI'||p===val){
+      html+=`<option ${p===val?'selected':''} value="${p}">${p}</option>`;
+    }
+  });
+  html+=`<option value="__custom__" ${selectVal==="__custom__"?'selected':''}>✏️ + Input Kustom...</option>`;
+  html+=`</select>`;
+  html+=`<input type="text" class="custom-input ${customActive?'show':''}" placeholder="Ketik nama kustom ${type.toUpperCase()}..." value="${isCustomValue(type,val)?val:''}" oninput="setValCustom(${i},'${key}',this.value)" onblur="if(this.value.trim()){state[${i}]['${key}']=this.value.trim(); saveExtra(); render();}" />`;
+  html+=`</div>`;
+  return html;
+}
+function selExtraJam(type,key,extraIdx,jamIdx){
+  let used=getExtraJamUsed(extraIdx,jamIdx);
+  let val=extraServices[extraIdx].jamList[jamIdx].petugas[key]||"";
+  let html=`<select onchange="setExtraJamVal(${extraIdx},${jamIdx},'${key}',this.value)">`;
+  html+=`<option value="">-- pilih --</option>`;
+  groups[type].forEach(p=>{
+    if(!used.has(p)||p==='HENDRI'||p===val){
+      html+=`<option ${p===val?'selected':''} value="${p}">${p}</option>`;
+    }
+  });
+  html+=`</select>`;
+  return html;
+}
+function selExtraJamCustom(type,key,extraIdx,jamIdx){
+  let used=getExtraJamUsed(extraIdx,jamIdx);
+  let val=extraServices[extraIdx].jamList[jamIdx].petugas[key]||"";
+  let customActive=isCustomValue(type,val) || val==="__custom__";
+  let selectVal=isCustomValue(type,val) ? "__custom__" : val;
+  let html=`<div class="custom-wrap">`;
+  html+=`<select onchange="handleExtraJamCustomSelect(this,${extraIdx},${jamIdx},'${key}','${type}')">`;
+  html+=`<option value="">-- pilih --</option>`;
+  groups[type].forEach(p=>{
+    if(!used.has(p)||p==='HENDRI'||p===val){
+      html+=`<option ${p===val?'selected':''} value="${p}">${p}</option>`;
+    }
+  });
+  html+=`<option value="__custom__" ${selectVal==="__custom__"?'selected':''}>✏️ + Input Kustom...</option>`;
+  html+=`</select>`;
+  html+=`<input type="text" class="custom-input ${customActive?'show':''}" placeholder="Ketik nama kustom..." value="${isCustomValue(type,val)?val:''}" oninput="setExtraJamCustom(${extraIdx},${jamIdx},'${key}',this.value)" onblur="if(this.value.trim()){extraServices[${extraIdx}].jamList[${jamIdx}].petugas['${key}']=this.value.trim(); saveExtra(); render();}" />`;
+  html+=`</div>`;
+  return html;
+}
+
+// ===== SECTION MINGGU =====
+function section(t,i){
+  let icon = t==="06.00" ? "🌅" : t==="08.30" ? "☀️" : "🌙";
+  let html=`<div class='section'><div class='section-title'><span class='time'>${icon} ${t} WIB</span></div>
+  <div class='field'><div class='task'>Pemandu 1</div>${sel('pemandu',t+'1',i)}</div>
+  <div class='field'><div class='task'>Pemandu 2</div>${sel('pemandu',t+'2',i)}</div>`;
+
+  if(t==='17.00'){
+    html+=`
+    <div class='field'><div class='task'>Pemandu 3 (Opsional)</div>${sel('pemandu',t+'3',i,true)}</div>
+    <div class='field'><div class='task'>Worship Leader • bisa kustom</div>${selCustom('wl',t+'4',i)}</div>
+    <div class='field'><div class='task'>Band • bisa kustom</div>${selCustom('band',t+'5',i)}</div>
+    <div class='field'><div class='task'>LCD</div>${sel('lcd',t+'6',i)}</div>`;
+  }else{
+    html+=`
+    <div class='field'><div class='task'>Musik</div>${sel('musik',t+'3',i)}</div>
+    <div class='field'><div class='task'>LCD</div>${sel('lcd',t+'4',i)}</div>`;
+  }
+  html+='</div>';
+  return html;
+}
+function card(d,i){
+  let label=formatTanggalIndo(d);
+  return `<div class='card'>
+    <div class='card-header'><span class='date'>${label}</span><span class='badge'>Minggu ${i+1}</span></div>
+    <div class='card-body'>
+      ${["06.00","08.30","17.00"].map(t=>section(t,i)).join('')}
+    </div>
+  </div>`;
+}
+
+// ===== EXTRA CARD MULTI JAM =====
+function extraCard(x,extraIdx){
+  let tglFormatted = formatTanggalIndo(x.tanggal);
+  let jamHtml = x.jamList.map((j,jamIdx)=>{
+    return `
+    <div class="section" style="background:rgba(255,255,255,0.02)">
+      <div class="section-title">
+        <span class="time">🕒 ${j.jam}</span>
+        <div class="jam-actions">
+          <button class="btn btn-secondary btn-xs" onclick="editJam(${extraIdx},${jamIdx})">✏️ Jam</button>
+          <button class="btn btn-danger btn-xs" onclick="deleteJam(${extraIdx},${jamIdx})">🗑️</button>
+        </div>
+      </div>
+      <div class='field'><div class='task'>Pemandu 1</div>${selExtraJam('pemandu','pemandu1',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>Pemandu 2</div>${selExtraJam('pemandu','pemandu2',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>Pemandu 3 (Opsional)</div>${selExtraJam('pemandu','pemandu3',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>Worship Leader • bisa kustom</div>${selExtraJamCustom('wl','wl',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>Band • bisa kustom</div>${selExtraJamCustom('band','band',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>Musik</div>${selExtraJam('musik','musik',extraIdx,jamIdx)}</div>
+      <div class='field'><div class='task'>LCD</div>${selExtraJam('lcd','lcd',extraIdx,jamIdx)}</div>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class='card' style="border-color:#3a3555">
+    <div class='card-header extra'>
+      <div>
+        <div class='date'>${tglFormatted}</div>
+        <div style="font-size:12px;color:var(--muted2);margin-top:2px">${x.nama} • ${x.jamList.length} waktu</div>
+      </div>
+      <div class='extra-actions'>
+        <button class='btn btn-secondary btn-sm' onclick="addJamToExtra(${extraIdx})">+ Jam</button>
+        <button class='btn btn-secondary btn-sm' onclick="editExtra(${extraIdx})">✏️ Edit</button>
+        <button class='btn btn-danger btn-sm' onclick="deleteExtra(${extraIdx})">🗑️ Hapus</button>
+      </div>
+    </div>
+    <div class='card-body'>
+      ${jamHtml}
+    </div>
+  </div>
+  `;
+}
+
+function render(){
+  const [y,m]=monthPicker.value.split('-');
+  const sundays=getSundays(+y,+m-1);
+
+  // Gabungkan Minggu + Ibadah Khusus, lalu urutkan berdasarkan tanggal
+  // Ini memenuhi: kartu ibadah khusus otomatis nyelip di antara minggu sesuai tanggalnya
+  let timeline=[];
+  sundays.forEach((d,i)=>{
+    timeline.push({type:'minggu', date:d, sortDate:d, mingguIndex:i});
+  });
+  extraServices.forEach((x,idx)=>{
+    let d = parseTanggalLocal(x.tanggal);
+    if(!d || isNaN(d.getTime())) return;
+    timeline.push({type:'extra', date:d, sortDate:d, extraIdx:idx, extraData:x});
+  });
+  timeline.sort((a,b)=>{
+    let diff = a.sortDate - b.sortDate;
+    if(diff!==0) return diff;
+    // tanggal sama: Minggu dulu, baru khusus
+    if(a.type!==b.type) return a.type==='minggu' ? -1 : 1;
+    return 0;
+  });
+
+  let html='';
+  timeline.forEach(item=>{
+    if(item.type==='minggu'){
+      html+=card(item.date, item.mingguIndex);
+    }else{
+      html+=extraCard(item.extraData, item.extraIdx);
+    }
+  });
+
+  // jika tidak ada data sama sekali
+  if(timeline.length===0){
+    html='<div class="card" style="padding:30px;text-align:center;color:var(--muted)">Tidak ada jadwal di bulan ini</div>';
+  }
+
+  app.innerHTML=html;
+  updateStats();
+}
+
+// ===== MODAL JAM INPUT =====
+function addJamInput(value=""){
+  let container=document.getElementById('extraJamContainer');
+  let row=document.createElement('div');
+  row.className='jam-input-row';
+  row.innerHTML=`<input type="text" class="jam-input" placeholder="Contoh: 19.00 WIB" value="${value}"><button class="btn btn-danger btn-xs" onclick="this.parentElement.remove()">✕</button>`;
+  container.appendChild(row);
+}
+function openExtraModal(){
+  editingExtraIndex=null;
+  document.getElementById('modalTitle').innerText='Tambah Ibadah Khusus (Multi Waktu)';
+  document.getElementById('extraTanggal').value='';
+  document.getElementById('extraNama').value='';
+  document.getElementById('extraJamContainer').innerHTML='';
+  addJamInput("08.00");
+  addJamInput("17.00");
+  document.getElementById('extraModal').classList.remove('hidden');
+}
+function editExtra(idx){
+  editingExtraIndex=idx;
+  let x=extraServices[idx];
+  document.getElementById('modalTitle').innerText='Edit Ibadah Khusus';
+  document.getElementById('extraTanggal').value=x.tanggal;
+  document.getElementById('extraNama').value=x.nama;
+  let container=document.getElementById('extraJamContainer');
+  container.innerHTML='';
+  x.jamList.forEach(j=>addJamInput(j.jam));
+  if(x.jamList.length===0) addJamInput("");
+  document.getElementById('extraModal').classList.remove('hidden');
+}
+function closeExtraModal(){
+  document.getElementById('extraModal').classList.add('hidden');
+  editingExtraIndex=null;
+}
+function saveExtraModal(){
+  let tanggal=document.getElementById('extraTanggal').value.trim();
+  let nama=document.getElementById('extraNama').value.trim();
+  let jamInputs=[...document.querySelectorAll('.jam-input')].map(i=>i.value.trim()).filter(Boolean);
+  if(!tanggal){ alert('Tanggal wajib diisi'); return; }
+  if(!nama){ alert('Nama ibadah wajib diisi'); return; }
+  if(jamInputs.length===0){ alert('Minimal 1 jam ibadah wajib diisi'); return; }
+
+  if(editingExtraIndex===null){
+    let jamList=jamInputs.map((jam,idx)=>({id:Date.now()+idx, jam, petugas:emptyPetugas()}));
+    extraServices.push({id:Date.now(), tanggal, nama, jamList});
+  }else{
+    let ex=extraServices[editingExtraIndex];
+    ex.tanggal=tanggal;
+    ex.nama=nama;
+    // update jamList preserving petugas where possible
+    let newJamList=[];
+    jamInputs.forEach((jam,idx)=>{
+      if(ex.jamList[idx]){
+        newJamList.push({id:ex.jamList[idx].id, jam, petugas:ex.jamList[idx].petugas});
+      }else{
+        newJamList.push({id:Date.now()+idx, jam, petugas:emptyPetugas()});
+      }
+    });
+    ex.jamList=newJamList;
+  }
+  saveExtra();
+  closeExtraModal();
+  render();
+}
+function deleteExtra(idx){
+  if(!confirm('Hapus ibadah khusus ini beserta semua jam-nya?')) return;
+  extraServices.splice(idx,1);
+  saveExtra();
+  render();
+}
+function addJamToExtra(extraIdx){
+  let jam=prompt("Jam baru (contoh: 19.00 WIB)");
+  if(!jam) return;
+  extraServices[extraIdx].jamList.push({id:Date.now(), jam:jam.trim(), petugas:emptyPetugas()});
+  saveExtra();
+  render();
+}
+function editJam(extraIdx, jamIdx){
+  let cur=extraServices[extraIdx].jamList[jamIdx].jam;
+  let jam=prompt("Edit jam:", cur);
+  if(!jam) return;
+  extraServices[extraIdx].jamList[jamIdx].jam=jam.trim();
+  saveExtra();
+  render();
+}
+function deleteJam(extraIdx, jamIdx){
+  let list=extraServices[extraIdx].jamList;
+  if(list.length<=1){
+    if(!confirm('Ini jam terakhir. Hapus seluruh ibadah khusus ini?')) return;
+    deleteExtra(extraIdx);
+    return;
+  }
+  if(!confirm('Hapus jam '+list[jamIdx].jam+' ?')) return;
+  list.splice(jamIdx,1);
+  saveExtra();
+  render();
+}
+document.getElementById('extraModal').addEventListener('click',e=>{
+  if(e.target.id==='extraModal') closeExtraModal();
+});
+
+// ===== INIT =====
+function init(){
+  let n=new Date();
+  let sel=monthPicker.value||n.toISOString().slice(0,7);
+  monthPicker.value=sel;
+  const [y,m]=sel.split('-');
+  const sundays=getSundays(+y,+m-1);
+  let saved=localStorage.getItem("jadwal_"+sel);
+  if(saved){
+    state=JSON.parse(saved);
+  }else{
+    state={};
+    sundays.forEach((d,i)=>state[i]={});
+  }
+  loadExtra();
+  render();
+}
+
+// ===== STATS =====
+function updateStats(){
+  let roles={pemandu:{},musik:{},wl:{},lcd:{},band:{}};
+  Object.keys(groups).forEach(r=>{ groups[r].forEach(n=>{ roles[r][n]=0; }); });
+  let countCustom={wl:0,band:0};
+
+  Object.values(state).forEach(day=>{
+    Object.entries(day).forEach(([k,v])=>{
+      if(!v || v==="__custom__") return;
+      if(k==="06.001" || k==="06.002" || k==="08.301" || k==="08.302" || k==="17.001" || k==="17.002" || k==="17.003") roles.pemandu[v]=(roles.pemandu[v]||0)+1;
+      if(k==="06.003" || k==="08.303") roles.musik[v]=(roles.musik[v]||0)+1;
+      if(k==="06.004" || k==="08.304" || k==="17.006") roles.lcd[v]=(roles.lcd[v]||0)+1;
+      if(k==="17.004"){
+        if(groups.wl.includes(v)) roles.wl[v]=(roles.wl[v]||0)+1; else countCustom.wl++;
+      }
+      if(k==="17.005"){
+        if(groups.band.includes(v)) roles.band[v]=(roles.band[v]||0)+1; else countCustom.band++;
+      }
+    });
+  });
+
+  extraServices.forEach(es=>{
+    es.jamList.forEach(j=>{
+      Object.entries(j.petugas||{}).forEach(([k,v])=>{
+        if(!v || v==="__custom__") return;
+        if(k.startsWith('pemandu')) roles.pemandu[v]=(roles.pemandu[v]||0)+1;
+        if(k==='musik') roles.musik[v]=(roles.musik[v]||0)+1;
+        if(k==='lcd') roles.lcd[v]=(roles.lcd[v]||0)+1;
+        if(k==='wl'){ if(groups.wl.includes(v)) roles.wl[v]=(roles.wl[v]||0)+1; else countCustom.wl++; }
+        if(k==='band'){ if(groups.band.includes(v)) roles.band[v]=(roles.band[v]||0)+1; else countCustom.band++; }
+      });
+    });
+  });
+
+  let html='';
+  Object.keys(roles).forEach(r=>{
+    html+=`<b>${r.toUpperCase()}</b><br>`;
+    Object.entries(roles[r]).forEach(([n,c])=>{
+      if(c>0) html+=`${n} (${c})<br>`;
+      else html+=`<span style="color:var(--muted)">${n} (0)</span><br>`;
+    });
+    if(r==='wl' && countCustom.wl>0) html+=`<span style="color:var(--yellow)">Kustom WL: ${countCustom.wl}</span><br>`;
+    if(r==='band' && countCustom.band>0) html+=`<span style="color:var(--yellow)">Kustom Band: ${countCustom.band}</span><br>`;
+    html+='<br>';
+  });
+  html+=`<button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" onclick="copyStats()">📋 Salin Statistik</button>`;
+  document.getElementById('stats').innerHTML=html;
+}
+function toggleStats(){ document.getElementById("statsBox").classList.toggle("minimized"); }
+
+// ===== COPY WA FORMAT BARU - URUT TANGGAL =====
+function copyText(){
+  const [y,m]=monthPicker.value.split('-');
+  const sundays=getSundays(+y,+m-1);
+
+  // Build timeline yang sama seperti render(): gabung minggu + khusus lalu sort
+  let timeline=[];
+  sundays.forEach((d,i)=>{
+    timeline.push({type:'minggu', date:d, sortDate:d, mingguIndex:i});
+  });
+  extraServices.forEach((x,idx)=>{
+    let d = parseTanggalLocal(x.tanggal);
+    if(!d || isNaN(d.getTime())) return;
+    timeline.push({type:'extra', date:d, sortDate:d, extraIdx:idx, extraData:x});
+  });
+  timeline.sort((a,b)=>{
+    let diff = a.sortDate - b.sortDate;
+    if(diff!==0) return diff;
+    return a.type==='minggu' ? -1 : 1;
+  });
+
+  let text=`JADWAL PELAYANAN GEREJA\n`;
+  text+=`${monthPicker.value}\n\n`;
+
+  timeline.forEach(item=>{
+    if(item.type==='minggu'){
+      let d=item.date;
+      let i=item.mingguIndex;
+      text+=`====================\n`;
+      text+=`${formatTanggalIndo(d)}\n`;
+      text+=`====================\n\n`;
+      ["06.00","08.30","17.00"].forEach(jam=>{
+        text+=`🕒 IBADAH ${jam}\n`;
+        if(jam!=="17.00"){
+          if(state[i][jam+'1']) text+=`Pemandu 1 : ${state[i][jam+'1']}\n`;
+          if(state[i][jam+'2']) text+=`Pemandu 2 : ${state[i][jam+'2']}\n`;
+          if(state[i][jam+'3']) text+=`Musik : ${state[i][jam+'3']}\n`;
+          if(state[i][jam+'4']) text+=`LCD : ${state[i][jam+'4']}\n`;
+        }else{
+          if(state[i][jam+'1']) text+=`Pemandu 1 : ${state[i][jam+'1']}\n`;
+          if(state[i][jam+'2']) text+=`Pemandu 2 : ${state[i][jam+'2']}\n`;
+          if(state[i][jam+'3']) text+=`Pemandu 3 : ${state[i][jam+'3']}\n`;
+          if(state[i][jam+'4']) text+=`WL : ${state[i][jam+'4']}\n`;
+          if(state[i][jam+'5']) text+=`Band : ${state[i][jam+'5']}\n`;
+          if(state[i][jam+'6']) text+=`LCD : ${state[i][jam+'6']}\n`;
+        }
+        text+=`\n`;
+      });
+      text+=`\n`;
+    }else{
+      let x=item.extraData;
+      text+=`====================\n`;
+      text+=`${formatTanggalIndo(x.tanggal)} - ${x.nama}\n`;
+      text+=`====================\n\n`;
+      x.jamList.forEach(j=>{
+        text+=`🕒 IBADAH ${j.jam}\n`;
+        let p=j.petugas||{};
+        if(p.pemandu1) text+=`Pemandu 1 : ${p.pemandu1}\n`;
+        if(p.pemandu2) text+=`Pemandu 2 : ${p.pemandu2}\n`;
+        if(p.pemandu3) text+=`Pemandu 3 : ${p.pemandu3}\n`;
+        if(p.wl) text+=`WL : ${p.wl}\n`;
+        if(p.band) text+=`Band : ${p.band}\n`;
+        if(p.musik) text+=`Musik : ${p.musik}\n`;
+        if(p.lcd) text+=`LCD : ${p.lcd}\n`;
+        text+=`\n`;
+      });
+      text+=`\n`;
+    }
+  });
+
+  navigator.clipboard.writeText(text);
+  alert("Tersalin ke clipboard WA! Sudah urut tanggal (Minggu + Khusus nyelip sesuai tanggal).");
+}
+
+function exportPDF(){
+  let el=document.getElementById('app');
+  html2pdf().from(el).save("jadwal-"+monthPicker.value+".pdf");
+}
+function saveData(){
+  localStorage.setItem("jadwal_"+monthPicker.value,JSON.stringify(state));
+  saveExtra();
+  alert("Sudah tersimpan");
+}
+function copyStats(){
+  const statsContent=document.getElementById("stats").innerText;
+  navigator.clipboard.writeText(statsContent).then(()=>alert("Statistik berhasil disalin!"));
+}
+init();
+
+// ===== GOOGLE DRIVE =====
+// Isi dengan OAuth Client ID dari Google Cloud Console
+const GDRIVE_CLIENT_ID="";
+const GDRIVE_FILE="jadwal-petugas-gereja.json";
+let gToken="", gExpire=0;
+
+function withToken(job){
+  const run=()=>job().catch(e=>alert("Gagal: "+e.message));
+  if(!GDRIVE_CLIENT_ID) return alert("Client ID Google belum diisi di file HTML (GDRIVE_CLIENT_ID).");
+  if(!window.google?.accounts) return alert("Layanan Google belum termuat. Periksa internet lalu muat ulang.");
+  if(gToken && Date.now()<gExpire) return run();
+  google.accounts.oauth2.initTokenClient({
+    client_id:GDRIVE_CLIENT_ID,
+    scope:"https://www.googleapis.com/auth/drive.file",
+    callback:r=>{
+      if(r.error) return alert("Login gagal: "+r.error);
+      gToken=r.access_token;
+      gExpire=Date.now()+(r.expires_in-60)*1000;
+      run();
+    },
+    error_callback:e=>alert("Login dibatalkan atau popup diblokir ("+e.type+")")
+  }).requestAccessToken();
+}
+
+async function gapi(url,opt={}){
+  const res=await fetch("https://www.googleapis.com/"+url,{...opt,headers:{...opt.headers,Authorization:"Bearer "+gToken}});
+  if(!res.ok){
+    if(res.status===401) gToken="";
+    throw new Error("Google Drive "+res.status);
+  }
+  return res.json();
+}
+
+async function driveRead(){
+  const q=encodeURIComponent(`name='${GDRIVE_FILE}' and trashed=false`);
+  const {files}=await gapi(`drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id)`);
+  if(!files.length) return {id:null,data:{}};
+  return {id:files[0].id, data:await gapi(`drive/v3/files/${files[0].id}?alt=media`)};
+}
+
+function localData(){
+  const out={};
+  Object.keys(localStorage)
+    .filter(k=>/^(jadwal|extra)_/.test(k))
+    .forEach(k=>out[k]=localStorage.getItem(k));
+  return out;
+}
+
+// Simpan bulan yang sedang dibuka, tanpa menimpa data Drive dengan bulan kosong
+function keepCurrent(){
+  const m=monthPicker.value;
+  const filled=Object.values(state).some(x=>Object.values(x).some(Boolean));
+  if(filled || localStorage.getItem("jadwal_"+m)) localStorage.setItem("jadwal_"+m,JSON.stringify(state));
+  if(extraServices.length || localStorage.getItem("extra_"+m)) saveExtra();
+}
+
+function driveSave(){
+  withToken(async()=>{
+    keepCurrent();
+    const old=await driveRead();
+    const body=JSON.stringify({...old.data,...localData()});
+    let id=old.id;
+    if(!id){
+      id=(await gapi("drive/v3/files",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:GDRIVE_FILE,mimeType:"application/json"})})).id;
+    }
+    await gapi(`upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    alert("Tersimpan di Google Drive");
+  });
+}
+
+function driveLoad(){
+  withToken(async()=>{
+    const {id,data}=await driveRead();
+    if(!id) return alert("Belum ada data di Google Drive.");
+    if(!confirm("Data di perangkat ini untuk bulan yang sama akan ditimpa data dari Drive. Lanjutkan?")) return;
+    Object.entries(data)
+      .filter(([k])=>/^(jadwal|extra)_/.test(k))
+      .forEach(([k,v])=>localStorage.setItem(k,v));
+    init();
+    alert("Data dimuat dari Google Drive");
+  });
+}
+</script>
+</body>
+</html>
